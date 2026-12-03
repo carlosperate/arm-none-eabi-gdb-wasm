@@ -1,5 +1,11 @@
 # Changelog
 
+## 17.2.0-alpha.3 - Unreleased
+
+- Connecting to a target over `/dev/remote` no longer logs "get_tty_state failed: Not a tty" and
+  "set_tty_state failed: Not a tty", and a `set serial baud` before it no longer fails the
+  connect, the device takes the terminal settings GDB asks.
+
 ## 17.2.0-alpha.2 - 2026/12/03
 
 - GDB converts text with the C library's iconv, so the first symbol lookup no longer warns "could

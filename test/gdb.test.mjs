@@ -30,12 +30,14 @@ async function batch(core, ...commands) {
 // GDB over MI, as a debugger's front end drives it: records are lines, whatever the writes.
 async function startMi(core, onRemote) {
   const waiters = [];
+  const records = [];
   let partial = '';
   const gdb = await startGdb({
     files: { '/program.elf': program(core) }, args: ['--interpreter=mi2', '-nx', '-q'],
     onStdout: (text) => {
       const lines = (partial + text).split('\n');
       partial = lines.pop();
+      records.push(...lines);
       for (const line of lines) {
         const index = waiters.findIndex((waiter) => line.startsWith(waiter.prefix));
         if (index >= 0) waiters.splice(index, 1)[0].resolve(line);
@@ -53,7 +55,7 @@ async function startMi(core, onRemote) {
     gdb.stdin(`${token}${command}\n`);
     return result;
   };
-  return { gdb, mi, next };
+  return { gdb, mi, next, records };
 }
 
 // What GDB decides from each program. One core per path: M-profile from the architecture or, for
@@ -117,10 +119,12 @@ test('debugs a target over the remote protocol, and pauses it while it runs', as
   const target = fakeTarget((bytes) => gdb.remote(bytes));
   const session = await startMi('cortex-m4-hard', (bytes) => target.receive(bytes));
   ({ gdb } = session);
-  const { mi, next } = session;
+  const { mi, next, records } = session;
   await mi('-gdb-set mi-async off');
   await mi('-file-exec-and-symbols /program.elf');
   assert.match(await mi('-target-select remote /dev/remote'), /\^connected/);
+  // Raw mode on a device that is not a terminal logs "get_tty_state failed: Not a tty".
+  assert.deepEqual(records.filter((record) => record.includes('tty_state')), []);
   assert.match(await mi('-break-insert -h add_one'), /\^done/);
   const continued = target.continued();
   assert.match(await mi('-exec-continue'), /\^running/);
@@ -130,6 +134,20 @@ test('debugs a target over the remote protocol, and pauses it while it runs', as
   assert.match(await stopped, /func="add_one"/);
   assert.match(await mi('-stack-list-frames'), /func="add_one"/);
   assert.match(await mi('-gdb-exit'), /\^exit/);
+  assert.equal(await gdb.exited, 0);
+});
+
+// A baud rate is set on the connection when it opens, which needs the device to be a terminal.
+test('connects at a baud rate set first', async () => {
+  let gdb;
+  const target = fakeTarget((bytes) => gdb.remote(bytes));
+  const session = await startMi('cortex-m4-hard', (bytes) => target.receive(bytes));
+  ({ gdb } = session);
+  await session.mi('-gdb-set mi-async off');
+  await session.mi('-file-exec-and-symbols /program.elf');
+  assert.match(await session.mi('-gdb-set serial baud 115200'), /\^done/);
+  assert.match(await session.mi('-target-select remote /dev/remote'), /\^connected/);
+  assert.match(await session.mi('-gdb-exit'), /\^exit/);
   assert.equal(await gdb.exited, 0);
 });
 
