@@ -56,7 +56,7 @@ docker build -t arm-none-eabi-gdb-wasm .
 docker run --rm -v "$PWD":/proj arm-none-eabi-gdb-wasm bash /proj/build.sh
 ```
 
-The build writes `dist/gdb.js` and `dist/gdb.wasm`, about 6 MB of WebAssembly, 2.2 MB gzipped,
+The build writes `dist/gdb.js` and `dist/gdb.wasm`, about 6 MB of WebAssembly, 2.3 MB gzipped,
 and the licence notices in `dist/licenses/`.
 
 None of the upstream sources are patched.

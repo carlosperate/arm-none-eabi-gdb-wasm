@@ -36,6 +36,10 @@ emconfigure ./configure --prefix="$PREFIX" --disable-shared --enable-static \
   --without-docbook --without-examples --without-tests --without-xmlwf
 emmake make install MAKEINFO=true
 
+# musl's wchar_t is UCS-4, which Clang does not announce: without it GDB takes its phony iconv,
+# which cannot convert to UTF-32 and warns on a symbol lookup. posix_spawnp: see below.
+export CPPFLAGS="-D__STDC_ISO_10646__=201706L -Dposix_spawnp=posix_spawn"
+
 mkdir /tmp/build/build-gdb
 cd /tmp/build/build-gdb
 # A real cross build, so build-time tools such as bfd's chew are compiled natively and can run.
@@ -49,6 +53,9 @@ emconfigure /tmp/build/binutils-gdb/configure --prefix="$PREFIX" --target=arm-no
 # Answers for the configure scripts make runs next. Readline's probe misses Emscripten's POSIX
 # signals, and Emscripten declares psignal, which libiberty must not define again.
 export bash_cv_signal_vintage=posix ac_cv_func_psignal=yes
+# GDB runs `iconv -l` at start. Emscripten stubs posix_spawn but not posix_spawnp, and without
+# both libiberty retries vfork with sleeps, which spin for 15 s; with both it fails at once.
+export ac_cv_func_posix_spawn=yes ac_cv_func_posix_spawnp=yes
 # The pthread probe gives Clang -pthread, which cannot link here; Emscripten's libc has
 # single-threaded pthreads, from -lpthread.
 export ax_cv_PTHREAD_CLANG=no PTHREAD_LIBS=-lpthread

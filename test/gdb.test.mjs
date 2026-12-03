@@ -18,12 +18,13 @@ const program = (core) => readFileSync(new URL(`fixtures/${core}.elf`, import.me
 // GDB run to its exit on CLI commands, as `-batch` does.
 async function batch(core, ...commands) {
   let output = '';
+  let errors = '';
   const gdb = await startGdb({
     files: { '/program.elf': program(core) },
     args: Object.freeze(['-nx', '-batch', '/program.elf', ...commands.flatMap((command) => ['-ex', command])]),
-    onStdout: (text) => { output += text; }, onStderr: () => {},
+    onStdout: (text) => { output += text; }, onStderr: (text) => { errors += text; },
   });
-  return { status: await gdb.exited, output };
+  return { status: await gdb.exited, output, errors };
 }
 
 // GDB over MI, as a debugger's front end drives it: records are lines, whatever the writes.
@@ -84,6 +85,24 @@ for (const [core, [architecture, profile, float, endian, code]] of Object.entrie
     for (const text of expected) assert.ok(output.includes(text), `GDB never said: ${text}`);
   });
 }
+
+// With GDB's phony iconv instead of libc's, a symbol lookup warns and UTF-8 prints as escapes.
+test('converts text: a UTF-8 string prints as it is, and a lookup gives no warning', async () => {
+  const { status, output, errors } = await batch('cortex-m3', 'show host-charset', 'p &counter', 'p "h\\303\\251llo"');
+  assert.equal(status, 0);
+  assert.match(output, /currently UTF-8/);
+  assert.ok(output.includes('$2 = "héllo"'), output);
+  assert.equal(errors, '');
+});
+
+// Emscripten's sleep spins, blocking the event loop, so no test timeout can fire during it: the run
+// is timed once it returns. Should build.sh's posix_spawn answers stop working, start takes 15 s.
+test('starts at once: nothing in its start sleeps', async () => {
+  const start = performance.now();
+  assert.equal((await batch('cortex-m3', 'show version')).status, 0);
+  const elapsed = performance.now() - start;
+  assert.ok(elapsed < 1000, `a batch run took ${Math.round(elapsed)} ms`);
+});
 
 test('answers MI', async () => {
   const { gdb, mi } = await startMi('cortex-m4-hard');
