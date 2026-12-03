@@ -1,6 +1,6 @@
 # Changelog
 
-## 17.2.0-alpha.2 - Unreleased
+## 17.2.0-alpha.2 - 2026/12/03
 
 - GDB converts text with the C library's iconv, so the first symbol lookup no longer warns "could
   not convert ... from the host encoding (ISO-8859-1) to UTF-32", the host and target charsets are
