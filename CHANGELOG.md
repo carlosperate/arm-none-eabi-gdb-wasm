@@ -1,6 +1,6 @@
 # Changelog
 
-## 17.2.0-alpha.3 - Unreleased
+## 17.2.0-alpha.3 - 2026/12/05
 
 - Connecting to a target over `/dev/remote` no longer logs "get_tty_state failed: Not a tty" and
   "set_tty_state failed: Not a tty", and a `set serial baud` before it no longer fails the
